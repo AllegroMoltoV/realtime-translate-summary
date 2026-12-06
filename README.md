@@ -1,5 +1,7 @@
 # リアルタイム字幕・翻訳・要約 / Realtime Translate & Summary
 
+[![a11v lab](https://a11v.dev/badge.svg)](https://a11v.dev/realtime-translate-summary)
+
 OBS Studio で、日本語の配信の音声からリアルタイムに 3 つの文字列を作り、OBS のテキストソースに表示するプラグインです。
 
 - 認識の途中から更新する日本語字幕
@@ -169,3 +171,11 @@ GPL-2.0 (same as OBS Studio)
 ## Author
 
 AllegroMoltoV - [https://www.allegromoltov.jp](https://www.allegromoltov.jp)
+
+---
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://a11v.dev/logo-on-dark.svg"><img src="https://a11v.dev/logo-on-light.svg" alt="a11v lab" width="120"></picture>
+
+by [a11v lab](https://a11v.dev/realtime-translate-summary).
+
+a11v lab のロゴは、このリポジトリのライセンスの対象外です。 / The a11v lab logo is not covered by this repository's license.
