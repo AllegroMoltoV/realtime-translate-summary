@@ -106,6 +106,10 @@ const char *session_error_key(SessionError error)
 		return "Error.ConnectFailed";
 	case SessionError::AuthFailed:
 		return "Error.AuthFailed";
+	case SessionError::ApiKeyExpired:
+		return "Error.ApiKeyExpired";
+	case SessionError::KeywordsRejected:
+		return "Error.KeywordsRejected";
 	case SessionError::SessionRejected:
 		return "Error.SessionRejected";
 	case SessionError::ApiError:
