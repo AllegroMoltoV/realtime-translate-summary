@@ -392,12 +392,9 @@ void RealtimeSession::handle_message(const std::string &message)
 		if (event->type_name == "error") {
 			obs_log(LOG_ERROR, "session event error error_type=%s error_code=%s error_param=%s",
 				event->error_type.c_str(), event->error_code.c_str(), event->error_param.c_str());
-			// OpenAI は無効なキーでもハンドシェイクを HTTP 101 で通し、この error を送ってから閉じる
-			if (event->error_code == "invalid_api_key") {
-				fail(SessionError::AuthFailed);
-			} else if (!session_updated_) {
-				// session.updated より前のほかの error は設定が受け付けられなかったことを示し、再接続しても同じになる
-				fail(SessionError::SessionRejected);
+			const auto fatal = fatal_session_error(event->error_code, event->error_param, session_updated_);
+			if (fatal) {
+				fail(*fatal);
 			} else {
 				// セッションの時間の上限などで閉じられる前触れの可能性があるため、閉じられるかを少し待ってから判断する
 				error_event_pending_ = true;

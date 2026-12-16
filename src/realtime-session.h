@@ -3,6 +3,7 @@
 #include "audio-capture.h"
 #include "core/caption-router.h"
 #include "core/retry-policy.h"
+#include "core/session-error.h"
 #include "core/text-pipeline.h"
 
 #include <array>
@@ -29,17 +30,6 @@ struct SessionConfig {
 };
 
 enum class SessionState { Stopped, Connecting, Running, Reconnecting, Error };
-
-enum class SessionError {
-	None,
-	ConnectFailed,
-	AuthFailed,
-	SessionRejected,
-	ApiError,
-	AudioSourceMissing,
-	ConnectionLost,
-	Internal
-};
 
 // 音声の取り出し、文字起こしの接続、英訳と概要を束ねる。接続が切れたら再接続の規則にしたがって接続し直す。
 // 出力は作業のスレッドから on_output で返す。表示の更新は呼び出し側がメインスレッドで行う。

@@ -4,6 +4,7 @@
 #include "core/keywords.h"
 #include "core/prompts.h"
 #include "core/retry-policy.h"
+#include "core/session-error.h"
 #include "core/start-check.h"
 #include "core/summary-parser.h"
 #include "core/summary-state.h"
@@ -186,6 +187,26 @@ void test_parse_transcription_event()
 	CHECK(error && error->type == TranscriptionEvent::Type::Other && error->error_type == "invalid_request_error");
 }
 
+void test_session_errors()
+{
+	// HTTP 101 の直後に届く期限切れの応答。error.type だけでは設定の誤りと区別できない。
+	const auto expired = parse_transcription_event(
+		R"({"type":"error","error":{"type":"invalid_request_error","code":"expired_secret_key","param":null}})");
+	CHECK(expired &&
+	      fatal_session_error(expired->error_code, expired->error_param, false) == SessionError::ApiKeyExpired);
+	CHECK(fatal_session_error("expired_secret_key", "", true) == SessionError::ApiKeyExpired);
+	CHECK(fatal_session_error("invalid_api_key", "", false) == SessionError::AuthFailed);
+	CHECK(fatal_session_error("invalid_api_key", "", true) == SessionError::AuthFailed);
+	CHECK(fatal_session_error("invalid_value", "session.audio.input.transcription.keywords", false) ==
+	      SessionError::KeywordsRejected);
+	CHECK(fatal_session_error("invalid_value", "session.audio.input.transcription.keywords[2]", false) ==
+	      SessionError::KeywordsRejected);
+	CHECK(fatal_session_error("invalid_value", "session.audio.input.transcription.model", false) ==
+	      SessionError::SessionRejected);
+	CHECK(fatal_session_error("", "", false) == SessionError::SessionRejected);
+	CHECK(!fatal_session_error("session_expired", "", true));
+}
+
 // ---- summary-state ----
 
 void test_summary_window_uses_completion_time()
@@ -243,6 +264,11 @@ void test_keywords()
 
 	CHECK(session_update({})["session"]["audio"]["input"]["transcription"].count("keywords") == 0);
 	CHECK(session_update({"a"})["session"]["audio"]["input"]["transcription"]["keywords"].size() == 1);
+	const auto words = parse_keywords("おはようそら\n\nあおぞら\n\nピアノBarそら\n\nおはそら");
+	CHECK(words.ok());
+	const auto update = session_update(words.keywords);
+	CHECK(update["session"]["audio"]["input"]["transcription"]["keywords"] ==
+	      nlohmann::json::array({"おはようそら", "あおぞら", "ピアノBarそら", "おはそら"}));
 	CHECK(summary_instructions(30).find("各行の最大文字数は28文字") != std::string::npos);
 	CHECK(summary_instructions(30).find("情報が十分な行は24文字前後") != std::string::npos);
 	CHECK(summary_instructions(4).find("情報が十分な行は2文字前後") != std::string::npos);
@@ -518,6 +544,7 @@ int main()
 		{"router_accumulates_deltas_and_ignores_older", test_router_accumulates_deltas_and_ignores_older},
 		{"router_skips_empty_completed_and_resets", test_router_skips_empty_completed_and_resets},
 		{"parse_transcription_event", test_parse_transcription_event},
+		{"session_errors", test_session_errors},
 		{"summary_window_uses_completion_time", test_summary_window_uses_completion_time},
 		{"summary_parser", test_summary_parser},
 		{"keywords", test_keywords},
