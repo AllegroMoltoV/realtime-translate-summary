@@ -260,8 +260,8 @@ int main(int argc, char **argv)
 		if (parsed.ec != std::errc{} || parsed.ptr != end || !valid_summary_max_chars(max_chars))
 			return 2;
 	}
-	if ((mode != "all" && mode != "translate" && mode != "summary") ||
-	    speech != language_code(languages.speech) || summary != language_code(languages.summary) || scenes.empty())
+	if ((mode != "all" && mode != "translate" && mode != "summary") || speech != language_code(languages.speech) ||
+	    summary != language_code(languages.summary) || scenes.empty())
 		return 2;
 	const std::string model_filter = argc > 5 ? argv[5] : "";
 
@@ -316,7 +316,8 @@ int main(int argc, char **argv)
 					t.kind = "translate";
 					t.scene = scene.file;
 					t.index = static_cast<int>(i);
-					t.result = send(client, model, translate_request(model.profile, u.text, languages.speech),
+					t.result = send(client, model,
+							translate_request(model.profile, u.text, languages.speech),
 							t.temperature_sent);
 					t.rendered = trim_unicode(t.result.output_text);
 					t.flags = t.result.ok ? translation_flags(t.rendered, languages.translation())
@@ -331,7 +332,8 @@ int main(int argc, char **argv)
 				s.kind = "summary";
 				s.scene = scene.file;
 				s.index = static_cast<int>(i);
-				s.result = send(client, model, summary_request(model.profile, window, max_chars, languages),
+				s.result = send(client, model,
+						summary_request(model.profile, window, max_chars, languages),
 						s.temperature_sent);
 				const auto parsed = s.result.ok
 							    ? parse_summary_response(s.result.output_text, max_chars)
@@ -347,7 +349,8 @@ int main(int argc, char **argv)
 					for (size_t k = 0; k < 3; ++k) {
 						if (parsed->display_lines[k].empty())
 							continue;
-						lines.push_back(raw[k].get<std::string>() + " → " + parsed->display_lines[k] + " (" +
+						lines.push_back(raw[k].get<std::string>() + " → " +
+								parsed->display_lines[k] + " (" +
 								std::to_string(parsed->model_line_chars[k]) + ")");
 						if (parsed->model_line_chars[k] > static_cast<size_t>(max_chars - 2))
 							s.flags.push_back("over" + std::to_string(max_chars - 2));

@@ -20,25 +20,16 @@ struct SummaryLimits {
 	int japanese = 30;
 	int english = 60;
 
-	int for_language(Language language) const
-	{
-		return language == Language::English ? english : japanese;
-	}
+	int for_language(Language language) const { return language == Language::English ? english : japanese; }
 
-	void set(Language language, int value)
-	{
-		(language == Language::English ? english : japanese) = value;
-	}
+	void set(Language language, int value) { (language == Language::English ? english : japanese) = value; }
 };
 
 struct Languages {
 	Language speech = Language::Japanese;
 	Language summary = Language::Japanese;
 
-	Language translation() const
-	{
-		return speech == Language::Japanese ? Language::English : Language::Japanese;
-	}
+	Language translation() const { return speech == Language::Japanese ? Language::English : Language::Japanese; }
 };
 
 } // namespace rts

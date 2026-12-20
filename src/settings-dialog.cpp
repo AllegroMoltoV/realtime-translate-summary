@@ -102,10 +102,11 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
 	};
 	speech_combo_ = language_combo(global.languages.speech);
 	summary_combo_ = language_combo(global.languages.summary);
-	const auto summary_language = [this] { return static_cast<Language>(summary_combo_->currentData().toInt()); };
-	connect(max_chars, &QSpinBox::valueChanged, this, [this, summary_language](int value) {
-		summary_limits_.set(summary_language(), value);
-	});
+	const auto summary_language = [this] {
+		return static_cast<Language>(summary_combo_->currentData().toInt());
+	};
+	connect(max_chars, &QSpinBox::valueChanged, this,
+		[this, summary_language](int value) { summary_limits_.set(summary_language(), value); });
 	connect(summary_combo_, &QComboBox::currentIndexChanged, this, [this, summary_language, max_chars] {
 		max_chars->setValue(summary_limits_.for_language(summary_language()));
 	});

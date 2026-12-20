@@ -5,8 +5,8 @@
 
 namespace rts {
 
-TextPipeline::TextPipeline(TextGenerator &generator, Options options, TranslationFn on_translation, SummaryFn on_summary,
-			   ClockFn clock)
+TextPipeline::TextPipeline(TextGenerator &generator, Options options, TranslationFn on_translation,
+			   SummaryFn on_summary, ClockFn clock)
 	: generator_(generator),
 	  options_(options),
 	  on_translation_(std::move(on_translation)),

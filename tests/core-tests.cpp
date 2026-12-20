@@ -541,8 +541,9 @@ void test_output_selection()
 		TextPipeline::Options options;
 		options.translate = inputs.translate_enabled();
 		options.summarize = inputs.summary_enabled();
-		TextPipeline pipeline(generator, options, [](const std::string &) {}, [](const DisplayLines &) {},
-				      [] { return 10.0; });
+		TextPipeline pipeline(
+			generator, options, [](const std::string &) {}, [](const DisplayLines &) {},
+			[] { return 10.0; });
 		pipeline.start();
 		pipeline.submit_turn(turn(1, "original", 10.0));
 		pipeline.wait_idle();

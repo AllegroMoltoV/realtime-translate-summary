@@ -90,7 +90,8 @@ bool RealtimeSession::start(const SessionConfig &config, OutputFn on_output)
 	started_ns_ = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
 
 	generator_ = std::make_unique<OpenAiTextGenerator>(config_.api_key, default_translate_profile(),
-							   default_summary_profile(), config_.summary_max_chars, config_.languages);
+							   default_summary_profile(), config_.summary_max_chars,
+							   config_.languages);
 	translate_failing_ = false;
 	summary_failing_ = false;
 	generator_->on_usage = [this](long long in, long long out) {
@@ -227,7 +228,8 @@ void RealtimeSession::network_loop()
 					fail(SessionError::AuthFailed);
 					break;
 				}
-			} else if (!client.send_text(session_update(config_.keywords, config_.languages.speech).dump(), error)) {
+			} else if (!client.send_text(session_update(config_.keywords, config_.languages.speech).dump(),
+						     error)) {
 				obs_log(LOG_ERROR, "session session.update send failed %s", error.c_str());
 			} else {
 				if (!attached) {

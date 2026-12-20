@@ -32,28 +32,30 @@ std::string summary_instructions(int max_chars, Languages languages)
 		       "Use one line per topic. Never split a sentence across lines to fill the array. "
 		       "Lead with key names, times and conditions. Use digits. "
 		       "Keep lists together and retain specific items when they fit. Do not repeat or pad. "
-		       "Use at most " + std::to_string(line_limit) +
+		       "Use at most " +
+		       std::to_string(line_limit) +
 		       " characters per line including spaces and punctuation. Stay below " + std::to_string(target) +
 		       " characters if possible. Shorten before returning, never cut a word. No embedded newlines. "
 		       "Return exactly three strings. Use empty strings only for unused trailing lines.";
 	}
 
-	const char *intro = languages.speech == Language::English
-				    ? "英語の一人語り配信を日本語で要約する。経過時間だけで終えず、直近の具体的な行動や予定を優先する。"
-				    : "日本語の一人語り配信を要約する。";
+	const char *intro =
+		languages.speech == Language::English
+			? "英語の一人語り配信を日本語で要約する。経過時間だけで終えず、直近の具体的な行動や予定を優先する。"
+			: "日本語の一人語り配信を要約する。";
 	return std::string(intro) +
-		       "recent_transcriptsは直近5分間に確定した発言を古い順に並べたもの。"
-		       "この発言に含まれる内容だけを使い、発言にない配信内容、予定、募集、視聴者への呼びかけを加えない。"
-		       "例えば「今日はピアノを弾きます」だけなら、演奏することだけを1行に書き、リクエスト募集は書かない。"
-		       "過去に終えた行は過去形、今している行は進行中の形、これからする行は予定や意向を示す形で述語まで書く。"
-		       "発言の時点と時制を変えず、条件付きの予定を断定しない。"
-		       "後の発言で話題や予定が変わった場合は新しい発言を優先する。"
-		       "display_linesはOBSへ表示する日本語で、見出しや単語の羅列ではなく、発言した対象、動作、順序が伝わる文にする。"
-		       "まず同じ対象について述べた内容を1つの話題にまとめ、話題ごとに1行で最大3行にする。"
-		       "例えば果物としてリンゴ、バナナ、ミカンを挙げた場合は種類を1行に列挙し、果物の行を増やさない。"
-		       "同じ話題の列挙が1行の上限内に収まる場合は、挙げられた種類を省かず1行にまとめる。"
-		       "列挙された固有の種類は「など」「等」で省略せず、説明語を短くして全種類を先に残す。"
-		       "同じ話題を分割して3行を埋めない。各行の最大文字数は" +
+	       "recent_transcriptsは直近5分間に確定した発言を古い順に並べたもの。"
+	       "この発言に含まれる内容だけを使い、発言にない配信内容、予定、募集、視聴者への呼びかけを加えない。"
+	       "例えば「今日はピアノを弾きます」だけなら、演奏することだけを1行に書き、リクエスト募集は書かない。"
+	       "過去に終えた行は過去形、今している行は進行中の形、これからする行は予定や意向を示す形で述語まで書く。"
+	       "発言の時点と時制を変えず、条件付きの予定を断定しない。"
+	       "後の発言で話題や予定が変わった場合は新しい発言を優先する。"
+	       "display_linesはOBSへ表示する日本語で、見出しや単語の羅列ではなく、発言した対象、動作、順序が伝わる文にする。"
+	       "まず同じ対象について述べた内容を1つの話題にまとめ、話題ごとに1行で最大3行にする。"
+	       "例えば果物としてリンゴ、バナナ、ミカンを挙げた場合は種類を1行に列挙し、果物の行を増やさない。"
+	       "同じ話題の列挙が1行の上限内に収まる場合は、挙げられた種類を省かず1行にまとめる。"
+	       "列挙された固有の種類は「など」「等」で省略せず、説明語を短くして全種類を先に残す。"
+	       "同じ話題を分割して3行を埋めない。各行の最大文字数は" +
 	       std::to_string(line_limit) +
 	       "文字とし、必ずこの上限以内に収める。"
 	       "文字数はUTF-8のバイト数や英単語数ではなく、漢字、ひらがな、カタカナ、英数字、記号をそれぞれ1文字として数える。"
@@ -84,7 +86,8 @@ nlohmann::json session_update(const std::vector<std::string> &keywords, Language
 	nlohmann::json transcription = {{"model", "gpt-transcribe"},
 					{"prompt", "日本語の一人語り。固有名詞、数字、英単語を正確に転写する。"}};
 	if (speech == Language::English)
-		transcription["prompt"] = "Transcribe this English monologue in English. Preserve names, numbers and technical terms accurately.";
+		transcription["prompt"] =
+			"Transcribe this English monologue in English. Preserve names, numbers and technical terms accurately.";
 	if (!keywords.empty())
 		transcription["keywords"] = keywords;
 
