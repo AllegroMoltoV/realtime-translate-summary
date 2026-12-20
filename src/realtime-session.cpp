@@ -90,7 +90,7 @@ bool RealtimeSession::start(const SessionConfig &config, OutputFn on_output)
 	started_ns_ = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
 
 	generator_ = std::make_unique<OpenAiTextGenerator>(config_.api_key, default_translate_profile(),
-							   default_summary_profile(), config_.summary_max_chars);
+							   default_summary_profile(), config_.summary_max_chars, config_.languages);
 	translate_failing_ = false;
 	summary_failing_ = false;
 	generator_->on_usage = [this](long long in, long long out) {
@@ -102,15 +102,17 @@ bool RealtimeSession::start(const SessionConfig &config, OutputFn on_output)
 		(is_summary ? summary_failing_ : translate_failing_) = !ok;
 	};
 	TextPipeline::Options options;
+	options.translate = config_.translate;
+	options.summarize = config_.summarize;
 	options.summary_max_chars = config_.summary_max_chars;
 	options.summary_interval_seconds = config_.summary_interval_seconds;
 	pipeline_ = std::make_unique<TextPipeline>(
-		*generator_, options, [this](const std::string &english) { on_output_(English, english); },
+		*generator_, options, [this](const std::string &translated) { on_output_(Translated, translated); },
 		[this](const DisplayLines &lines) { on_output_(Summary, join_lines(lines)); });
 	router_ = std::make_unique<CaptionRouter>(
 		[this](const std::string &caption) {
 			++caption_updates_;
-			on_output_(Japanese, caption);
+			on_output_(Original, caption);
 		},
 		[this](const CompletedTurn &turn) {
 			++completed_turns_;
@@ -225,7 +227,7 @@ void RealtimeSession::network_loop()
 					fail(SessionError::AuthFailed);
 					break;
 				}
-			} else if (!client.send_text(session_update(config_.keywords).dump(), error)) {
+			} else if (!client.send_text(session_update(config_.keywords, config_.languages.speech).dump(), error)) {
 				obs_log(LOG_ERROR, "session session.update send failed %s", error.c_str());
 			} else {
 				if (!attached) {
@@ -260,7 +262,7 @@ void RealtimeSession::network_loop()
 			if (end != ConnectionEnd::Lost || !running_.load())
 				break;
 
-			// 前の接続の未完了の発話と認識途中の字幕は捨てる。英訳と概要の処理中のものは続ける
+			// 前の接続の未完了の発話と認識途中の字幕は捨てる。翻訳と概要の処理中のものは続ける
 			const auto reset = router_->reset_session();
 			obs_log(LOG_INFO, "session reset pending_items=%d partial_captions=%d", reset.pending_items,
 				reset.partial_captions);

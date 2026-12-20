@@ -1,11 +1,13 @@
-// 英訳と概要のモデルを比べる。OBS を使わず、架空の発話の例を Responses API に送る。
+// 翻訳と概要のモデルを比べる。OBS を使わず、架空の発話の例を Responses API に送る。
 // キーは環境変数 OPENAI_API_KEY から読み、出力にもログにも書かない。
-// 使い方: rts-model-eval <samples のフォルダー> <出力のフォルダー> [effort] [all|summary] [モデル,モデル]
+// 使い方: rts-model-eval <samples のフォルダー> <出力のフォルダー> [effort] [all|summary|translate] [モデル,モデル] [入力 ja|en] [概要 ja|en] [文字数]
 //   effort を省略すると、各モデルが受け付ける最も低い値を確かめて使う。
 //   effort が none 以外のときは、公式のガイドにしたがい temperature を送らない
 
 #include "core/prompts.h"
 #include "core/summary-parser.h"
+#include "core/start-check.h"
+#include <charconv>
 #include "core/text-util.h"
 #include "text-client.h"
 
@@ -29,10 +31,9 @@ using namespace rts;
 
 namespace {
 
-constexpr int kMaxChars = 30;
 constexpr double kSummaryIntervalSeconds = 10.0;
 constexpr double kSummaryWindowSeconds = 300.0;
-// INIT.md 3.6 節の元のツールの実績 (1,704.396 秒で英訳 77 回、概要 31 回) を 1 時間へ換算した回数
+// INIT.md 3.6 節の元のツールの実績 (1,704.396 秒で翻訳 77 回、概要 31 回) を 1 時間へ換算した回数
 constexpr double kTranslationsPerHour = 77.0 * 3600.0 / 1704.396;
 constexpr double kSummariesPerHour = 31.0 * 3600.0 / 1704.396;
 
@@ -120,7 +121,7 @@ bool contains_japanese(const std::string &text)
 	return false;
 }
 
-std::vector<std::string> translation_flags(const std::string &text)
+std::vector<std::string> translation_flags(const std::string &text, Language destination)
 {
 	std::vector<std::string> flags;
 	if (text.empty())
@@ -129,11 +130,11 @@ std::vector<std::string> translation_flags(const std::string &text)
 		flags.push_back("quote");
 	if (contains_line_break(text))
 		flags.push_back("newline");
-	if (contains_japanese(text))
+	if (destination == Language::English && contains_japanese(text))
 		flags.push_back("japanese");
 	std::string lower = text;
 	std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return std::tolower(c); });
-	if (lower.rfind("translation", 0) == 0 || lower.rfind("english", 0) == 0)
+	if (lower.rfind("translation:", 0) == 0 || lower.rfind("english:", 0) == 0 || text.rfind("翻訳：", 0) == 0)
 		flags.push_back("prefix");
 	return flags;
 }
@@ -159,7 +160,7 @@ ResponseResult send(TextClient &client, ModelSpec &model, json request, bool &te
 	return result;
 }
 
-// 各モデルが受け付ける最も低い reasoning.effort を、短い英訳で確かめる
+// 各モデルが受け付ける最も低い reasoning.effort を、短い翻訳で確かめる
 void choose_effort(TextClient &client, ModelSpec &model)
 {
 	for (const char *effort : {"none", "minimal", "low"}) {
@@ -247,7 +248,21 @@ int main(int argc, char **argv)
 	TextClient client(key);
 
 	const std::string effort_arg = argc > 3 ? argv[3] : "";
-	const bool summary_only = argc > 4 && std::string(argv[4]) == "summary";
+	const std::string mode = argc > 4 ? argv[4] : "all";
+	const std::string speech = argc > 6 ? argv[6] : "ja";
+	const std::string summary = argc > 7 ? argv[7] : "ja";
+	const Languages languages{language_from_code(speech), language_from_code(summary)};
+	int max_chars = SummaryLimits{}.for_language(languages.summary);
+	if (argc > 8) {
+		const std::string value = argv[8];
+		const auto end = value.data() + value.size();
+		const auto parsed = std::from_chars(value.data(), end, max_chars);
+		if (parsed.ec != std::errc{} || parsed.ptr != end || !valid_summary_max_chars(max_chars))
+			return 2;
+	}
+	if ((mode != "all" && mode != "translate" && mode != "summary") ||
+	    speech != language_code(languages.speech) || summary != language_code(languages.summary) || scenes.empty())
+		return 2;
 	const std::string model_filter = argc > 5 ? argv[5] : "";
 
 	std::vector<ModelSpec> all_models = {
@@ -273,6 +288,8 @@ int main(int argc, char **argv)
 		}
 	}
 
+	if (models.empty())
+		return 2;
 	std::vector<Call> calls;
 	for (const auto &scene : scenes) {
 		std::printf("scene %s\n", scene.file.c_str());
@@ -293,31 +310,31 @@ int main(int argc, char **argv)
 			for (size_t m = 0; m < models.size(); ++m) {
 				ModelSpec &model = models[(i + m) % models.size()];
 
-				if (!summary_only) {
+				if (mode != "summary") {
 					Call t;
 					t.model = model.name;
 					t.kind = "translate";
 					t.scene = scene.file;
 					t.index = static_cast<int>(i);
-					t.result = send(client, model, translate_request(model.profile, u.text),
+					t.result = send(client, model, translate_request(model.profile, u.text, languages.speech),
 							t.temperature_sent);
 					t.rendered = trim_unicode(t.result.output_text);
-					t.flags = t.result.ok ? translation_flags(t.rendered)
+					t.flags = t.result.ok ? translation_flags(t.rendered, languages.translation())
 							      : std::vector<std::string>{"failed"};
 					calls.push_back(std::move(t));
 				}
 
-				if (!summary_due)
+				if (!summary_due || mode == "translate")
 					continue;
 				Call s;
 				s.model = model.name;
 				s.kind = "summary";
 				s.scene = scene.file;
 				s.index = static_cast<int>(i);
-				s.result = send(client, model, summary_request(model.profile, window, kMaxChars),
+				s.result = send(client, model, summary_request(model.profile, window, max_chars, languages),
 						s.temperature_sent);
 				const auto parsed = s.result.ok
-							    ? parse_summary_response(s.result.output_text, kMaxChars)
+							    ? parse_summary_response(s.result.output_text, max_chars)
 							    : std::nullopt;
 				if (!s.result.ok) {
 					s.flags.push_back("failed");
@@ -325,14 +342,15 @@ int main(int argc, char **argv)
 					s.flags.push_back("invalid");
 					s.rendered = s.result.output_text;
 				} else {
+					const auto raw = json::parse(s.result.output_text).at("display_lines");
 					std::vector<std::string> lines;
 					for (size_t k = 0; k < 3; ++k) {
 						if (parsed->display_lines[k].empty())
 							continue;
-						lines.push_back(parsed->display_lines[k] + " (" +
+						lines.push_back(raw[k].get<std::string>() + " → " + parsed->display_lines[k] + " (" +
 								std::to_string(parsed->model_line_chars[k]) + ")");
-						if (parsed->model_line_chars[k] > static_cast<size_t>(kMaxChars - 2))
-							s.flags.push_back("over" + std::to_string(kMaxChars - 2));
+						if (parsed->model_line_chars[k] > static_cast<size_t>(max_chars - 2))
+							s.flags.push_back("over" + std::to_string(max_chars - 2));
 					}
 					s.rendered = join(lines, "<br>");
 				}
@@ -343,14 +361,19 @@ int main(int argc, char **argv)
 
 	// 生成した本文を入力と並べる。入力は架空の発話のため、本文を残してよい
 	std::ofstream outputs(out_dir / "outputs.md", std::ios::binary);
-	outputs << "# モデルの比較の出力\n\n入力は tools/model-eval/samples/ の架空の発話です。"
+	outputs << "# モデルの比較の出力\n\n入力は架空の発話です。概要を生成結果 → 表示の順に示します。"
 		   "概要の各行の末尾の数字は、切り詰める前の文字数です。\n";
 	for (const auto &scene : scenes) {
-		outputs << "\n## " << scene.title << " (" << scene.file << ")\n\n### 英訳\n\n| # | 入力";
-		for (const auto &model : models)
-			outputs << " | " << model.name;
+		outputs << "\n## " << scene.title << " (" << scene.file << ")\n";
+		if (mode != "summary")
+			outputs << "\n### 翻訳 " << speech << " → " << language_code(languages.translation()) << "\n";
+		outputs << "\n| # | 入力";
+		if (mode != "summary") {
+			for (const auto &model : models)
+				outputs << " | " << model.name;
+		}
 		outputs << " |\n| ---: | ---";
-		for (size_t m = 0; m < models.size(); ++m)
+		for (size_t m = 0; mode != "summary" && m < models.size(); ++m)
 			outputs << " | ---";
 		outputs << " |\n";
 		for (size_t i = 0; i < scene.utterances.size(); ++i) {
@@ -368,7 +391,9 @@ int main(int argc, char **argv)
 			outputs << " |\n";
 		}
 
-		outputs << "\n### 概要\n\n| 時点の発話 # | 秒";
+		if (mode == "translate")
+			continue;
+		outputs << "\n### 概要 " << summary << " / " << max_chars << "\n\n| 時点の発話 # | 秒";
 		for (const auto &model : models)
 			outputs << " | " << model.name;
 		outputs << " |\n| ---: | ---:";
@@ -400,7 +425,7 @@ int main(int argc, char **argv)
 	// 集計
 	std::ofstream stats(out_dir / "stats.md", std::ios::binary);
 	stats << "# モデルの比較の集計\n\n"
-	      << "1 時間あたりの費用は、元のツールの実績から換算した英訳 " << kTranslationsPerHour << " 回、概要 "
+	      << "1 時間あたりの費用は、元のツールの実績から換算した翻訳 " << kTranslationsPerHour << " 回、概要 "
 	      << kSummariesPerHour << " 回と、各モデルの 1 回あたりの平均トークン数から計算しました。\n\n"
 	      << "| モデル | 処理 | reasoning.effort | temperature | 件数 | 失敗 | 規則の違反 | 中央値 ms | p95 ms | 最大 ms "
 		 "| 平均入力 | 平均出力 | 平均推論 | 1 時間あたり米ドル |\n"
@@ -433,6 +458,8 @@ int main(int argc, char **argv)
 				out += (std::max)(0LL, call.result.output_tokens);
 				reasoning += (std::max)(0LL, call.result.reasoning_tokens);
 			}
+			if (!n)
+				continue;
 			const double avg_in = n ? in / n : 0.0;
 			const double avg_out = n ? out / n : 0.0;
 			const double avg_reasoning = n ? reasoning / n : 0.0;
@@ -455,7 +482,9 @@ int main(int argc, char **argv)
 				avg_out, avg_reasoning, hourly);
 			stats << buffer;
 		}
-		std::snprintf(buffer, sizeof(buffer), "| %s | 英訳と概要の合計 | | | | | | | | | | | | %.5f |\n",
+		if (mode != "all")
+			continue;
+		std::snprintf(buffer, sizeof(buffer), "| %s | 翻訳と概要の合計 | | | | | | | | | | | | %.5f |\n",
 			      model.name.c_str(), hourly_total);
 		stats << buffer;
 	}
@@ -463,5 +492,5 @@ int main(int argc, char **argv)
 	curl_global_cleanup();
 	std::printf("wrote %s and %s\n", (out_dir / "outputs.md").string().c_str(),
 		    (out_dir / "stats.md").string().c_str());
-	return 0;
+	return std::any_of(calls.begin(), calls.end(), [](const Call &call) { return !call.result.ok; }) ? 1 : 0;
 }

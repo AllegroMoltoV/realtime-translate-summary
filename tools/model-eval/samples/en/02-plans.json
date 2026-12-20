@@ -1,0 +1,17 @@
+{
+  "scene": "02-plans",
+  "utterances": [
+    {
+      "t": 56,
+      "text": "I plan to go camping next Saturday if it's sunny."
+    },
+    {
+      "t": 66,
+      "text": "If it rains, I'll probably stay home playing games all day."
+    },
+    {
+      "t": 90,
+      "text": "Starting next month, I'm moving the stream from 9 p.m. to 10 p.m."
+    }
+  ]
+}

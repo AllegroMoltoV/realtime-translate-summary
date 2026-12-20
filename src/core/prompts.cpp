@@ -4,19 +4,45 @@
 
 namespace rts {
 
-std::string translate_instructions()
+std::string translate_instructions(Language speech)
 {
-	return "日本語の配信字幕を、意味を保った簡潔で自然な英語字幕へ翻訳する。説明や引用符を付けず、翻訳だけを返す。";
+	if (speech == Language::English)
+		return "英語の配信字幕を、意味を保った簡潔で自然な日本語字幕へ翻訳する。説明や引用符を付けず、翻訳だけを返す。";
+	return "日本語の配信字幕を、意味を保った簡潔で自然な英語字幕へ翻訳する。説明や引用符を付けず、翻訳だけを返す。"
+	       "開始時刻を変更する発言では、The start time moves to B instead of A の形で新時刻を先に示す。"
+	       "時間帯を表す from A to B と区別する。";
 }
 
-std::string summary_instructions(int max_chars)
+std::string summary_instructions(int max_chars, Languages languages)
 {
 	const int line_limit = max_chars - 2;
 	// 元のツールの min(round(N * 0.8), N - 2)。整数の N では N * 0.8 の端数が 0.5 にならないため、四捨五入で一致する
 	const int target = (std::min)(static_cast<int>(max_chars * 0.8 + 0.5), line_limit);
 
-	return std::string(
-		       "日本語の一人語り配信を要約する。recent_transcriptsは直近5分間に確定した発言を古い順に並べたもの。"
+	if (languages.summary == Language::English) {
+		const std::string source = languages.speech == Language::English ? "English" : "Japanese";
+		return "Summarize this " + source +
+		       " monologue in English. recent_transcripts contains the last five minutes of speech, oldest first. "
+		       "Use only stated facts. Preserve names, numbers, negatives, tense, sequence and conditional plans. "
+		       "Prefer later corrections. Distinguish a rescheduled start from a duration: use 'moves to' "
+		       "with the new time first. Always distinguish elapsed time from time remaining. "
+		       "Never infer the remaining duration. Give the latest action priority over elapsed time. "
+		       "Never invent requests, invitations or intentions. "
+		       "Use compact English captions in display_lines. Each line must stand alone. "
+		       "Use one line per topic. Never split a sentence across lines to fill the array. "
+		       "Lead with key names, times and conditions. Use digits. "
+		       "Keep lists together and retain specific items when they fit. Do not repeat or pad. "
+		       "Use at most " + std::to_string(line_limit) +
+		       " characters per line including spaces and punctuation. Stay below " + std::to_string(target) +
+		       " characters if possible. Shorten before returning, never cut a word. No embedded newlines. "
+		       "Return exactly three strings. Use empty strings only for unused trailing lines.";
+	}
+
+	const char *intro = languages.speech == Language::English
+				    ? "英語の一人語り配信を日本語で要約する。経過時間だけで終えず、直近の具体的な行動や予定を優先する。"
+				    : "日本語の一人語り配信を要約する。";
+	return std::string(intro) +
+		       "recent_transcriptsは直近5分間に確定した発言を古い順に並べたもの。"
 		       "この発言に含まれる内容だけを使い、発言にない配信内容、予定、募集、視聴者への呼びかけを加えない。"
 		       "例えば「今日はピアノを弾きます」だけなら、演奏することだけを1行に書き、リクエスト募集は書かない。"
 		       "過去に終えた行は過去形、今している行は進行中の形、これからする行は予定や意向を示す形で述語まで書く。"
@@ -27,7 +53,7 @@ std::string summary_instructions(int max_chars)
 		       "例えば果物としてリンゴ、バナナ、ミカンを挙げた場合は種類を1行に列挙し、果物の行を増やさない。"
 		       "同じ話題の列挙が1行の上限内に収まる場合は、挙げられた種類を省かず1行にまとめる。"
 		       "列挙された固有の種類は「など」「等」で省略せず、説明語を短くして全種類を先に残す。"
-		       "同じ話題を分割して3行を埋めない。各行の最大文字数は") +
+		       "同じ話題を分割して3行を埋めない。各行の最大文字数は" +
 	       std::to_string(line_limit) +
 	       "文字とし、必ずこの上限以内に収める。"
 	       "文字数はUTF-8のバイト数や英単語数ではなく、漢字、ひらがな、カタカナ、英数字、記号をそれぞれ1文字として数える。"
@@ -53,10 +79,12 @@ nlohmann::json summary_schema()
 		{"additionalProperties", false}};
 }
 
-nlohmann::json session_update(const std::vector<std::string> &keywords)
+nlohmann::json session_update(const std::vector<std::string> &keywords, Language speech)
 {
 	nlohmann::json transcription = {{"model", "gpt-transcribe"},
 					{"prompt", "日本語の一人語り。固有名詞、数字、英単語を正確に転写する。"}};
+	if (speech == Language::English)
+		transcription["prompt"] = "Transcribe this English monologue in English. Preserve names, numbers and technical terms accurately.";
 	if (!keywords.empty())
 		transcription["keywords"] = keywords;
 
@@ -87,18 +115,19 @@ nlohmann::json base_request(const ModelProfile &profile, const std::string &inst
 
 } // namespace
 
-nlohmann::json translate_request(const ModelProfile &profile, const std::string &transcript)
+nlohmann::json translate_request(const ModelProfile &profile, const std::string &transcript, Language speech)
 {
-	nlohmann::json request = base_request(profile, translate_instructions(), 256);
+	nlohmann::json request = base_request(profile, translate_instructions(speech), 256);
 	request["input"] = transcript;
 	if (profile.send_temperature)
 		request["temperature"] = 0.2;
 	return request;
 }
 
-nlohmann::json summary_request(const ModelProfile &profile, const std::vector<std::string> &transcripts, int max_chars)
+nlohmann::json summary_request(const ModelProfile &profile, const std::vector<std::string> &transcripts, int max_chars,
+			       Languages languages)
 {
-	nlohmann::json request = base_request(profile, summary_instructions(max_chars), 512);
+	nlohmann::json request = base_request(profile, summary_instructions(max_chars, languages), 512);
 	request["input"] = nlohmann::json{{"recent_transcripts", transcripts}}.dump();
 	request["text"] = {
 		{"format",

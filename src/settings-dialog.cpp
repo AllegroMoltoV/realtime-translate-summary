@@ -16,6 +16,8 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QComboBox>
+#include <QScrollArea>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -81,25 +83,54 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
 	keywords_edit_->setPlainText(QString::fromStdString(global.keywords_text));
 	keywords_edit_->setMinimumHeight(90);
 	keywords_message_label_ = error_label(options_group);
-	max_chars_spin_ = new QSpinBox(options_group);
-	max_chars_spin_->setRange(kMinSummaryMaxChars, kMaxSummaryMaxChars);
-	max_chars_spin_->setValue(global.summary_max_chars);
+	summary_limits_ = global.summary_limits;
+	auto *max_chars = new QSpinBox(options_group);
+	max_chars->setRange(kMinSummaryMaxChars, kMaxSummaryMaxChars);
+	max_chars->setValue(summary_limits_.for_language(global.languages.summary));
 	interval_spin_ = new QDoubleSpinBox(options_group);
 	interval_spin_->setRange(0.5, 3600.0);
 	interval_spin_->setDecimals(1);
 	interval_spin_->setSuffix(text("Settings.Seconds"));
 	interval_spin_->setValue(global.summary_interval_seconds);
 	auto *options_layout = new QFormLayout(options_group);
+	const auto language_combo = [options_group](Language selected) {
+		auto *combo = new QComboBox(options_group);
+		combo->addItem(text("Language.Japanese"), static_cast<int>(Language::Japanese));
+		combo->addItem(text("Language.English"), static_cast<int>(Language::English));
+		combo->setCurrentIndex(combo->findData(static_cast<int>(selected)));
+		return combo;
+	};
+	speech_combo_ = language_combo(global.languages.speech);
+	summary_combo_ = language_combo(global.languages.summary);
+	const auto summary_language = [this] { return static_cast<Language>(summary_combo_->currentData().toInt()); };
+	connect(max_chars, &QSpinBox::valueChanged, this, [this, summary_language](int value) {
+		summary_limits_.set(summary_language(), value);
+	});
+	connect(summary_combo_, &QComboBox::currentIndexChanged, this, [this, summary_language, max_chars] {
+		max_chars->setValue(summary_limits_.for_language(summary_language()));
+	});
+	auto *translation = new QLabel(options_group);
+	const auto update_translation = [this, translation] {
+		Languages languages;
+		languages.speech = static_cast<Language>(speech_combo_->currentData().toInt());
+		const auto index = speech_combo_->findData(static_cast<int>(languages.translation()));
+		translation->setText(speech_combo_->itemText(index));
+	};
+	connect(speech_combo_, &QComboBox::currentIndexChanged, this, update_translation);
+	update_translation();
+	options_layout->addRow(text("Settings.Speech"), speech_combo_);
+	options_layout->addRow(text("Settings.TranslateTo"), translation);
+	options_layout->addRow(text("Settings.SummaryLanguage"), summary_combo_);
 	options_layout->addRow(text("Settings.Keywords"), keywords_edit_);
 	auto *keywords_help = new QLabel(text("Settings.Keywords.Help"), options_group);
 	keywords_help->setWordWrap(true);
 	options_layout->addRow(QString(), keywords_help);
 	options_layout->addRow(QString(), keywords_message_label_);
-	options_layout->addRow(text("Settings.MaxChars"), max_chars_spin_);
+	options_layout->addRow(text("Settings.MaxChars"), max_chars);
 	options_layout->addRow(text("Settings.Interval"), interval_spin_);
 	placeholders_check_ = new QCheckBox(text("Settings.Placeholders"), options_group);
 	placeholders_check_->setChecked(global.show_placeholders);
-	options_layout->addRow(QString(), placeholders_check_);
+	options_layout->addRow(placeholders_check_);
 
 	// 停止し忘れによる課金を防ぐための自動停止
 	auto_stop_check_ = new QCheckBox(text("Settings.AutoStop"), options_group);
@@ -114,8 +145,10 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
 	auto_stop_row->addWidget(auto_stop_check_);
 	auto_stop_row->addWidget(auto_stop_spin_);
 	auto_stop_row->addStretch(1);
-	options_layout->addRow(QString(), auto_stop_row);
-	options_layout->addRow(QString(), new QLabel(text("Settings.AppliesNext"), options_group));
+	options_layout->addRow(auto_stop_row);
+	auto *applies_next = new QLabel(text("Settings.AppliesNext"), options_group);
+	applies_next->setWordWrap(true);
+	options_layout->addRow(applies_next);
 
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 	connect(buttons, &QDialogButtonBox::accepted, this, [this] { on_accept(); });
@@ -123,7 +156,12 @@ SettingsDialog::SettingsDialog(QWidget *parent) : QDialog(parent)
 
 	auto *layout = new QVBoxLayout(this);
 	layout->addWidget(key_group);
-	layout->addWidget(options_group);
+	auto *scroll = new QScrollArea(this);
+	scroll->setWidgetResizable(true);
+	scroll->setWidget(options_group);
+	scroll->setMinimumHeight(180);
+	layout->addWidget(scroll, 1);
+	resize(620, 760);
 	layout->addWidget(buttons);
 
 	connect(save_button_, &QPushButton::clicked, this, [this] { on_save_key(); });
@@ -195,8 +233,10 @@ void SettingsDialog::on_accept()
 	}
 
 	GlobalSettings settings;
+	settings.languages.speech = static_cast<Language>(speech_combo_->currentData().toInt());
+	settings.languages.summary = static_cast<Language>(summary_combo_->currentData().toInt());
 	settings.keywords_text = keywords;
-	settings.summary_max_chars = max_chars_spin_->value();
+	settings.summary_limits = summary_limits_;
 	settings.summary_interval_seconds = interval_spin_->value();
 	settings.show_placeholders = placeholders_check_->isChecked();
 	settings.auto_stop_enabled = auto_stop_check_->isChecked();

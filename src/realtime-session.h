@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/languages.h"
+
 #include "audio-capture.h"
 #include "core/caption-router.h"
 #include "core/retry-policy.h"
@@ -25,18 +27,21 @@ struct SessionConfig {
 	std::string audio_source;
 	std::string api_key;
 	std::vector<std::string> keywords;
+	Languages languages;
+	bool translate = false;
+	bool summarize = false;
 	int summary_max_chars = 30;
 	double summary_interval_seconds = 10.0;
 };
 
 enum class SessionState { Stopped, Connecting, Running, Reconnecting, Error };
 
-// 音声の取り出し、文字起こしの接続、英訳と概要を束ねる。接続が切れたら再接続の規則にしたがって接続し直す。
+// 音声の取り出し、文字起こしの接続、翻訳と概要を束ねる。接続が切れたら再接続の規則にしたがって接続し直す。
 // 出力は作業のスレッドから on_output で返す。表示の更新は呼び出し側がメインスレッドで行う。
 // ログには本文、音声、キーを書かず、イベントの種類、件数、時刻、文字数だけを書く
 class RealtimeSession {
 public:
-	enum Output { Japanese = 0, English = 1, Summary = 2 };
+	enum Output { Original = 0, Translated = 1, Summary = 2 };
 	using OutputFn = std::function<void(Output output, const std::string &text)>;
 
 	RealtimeSession();
@@ -59,7 +64,7 @@ public:
 	long long input_tokens() const { return input_tokens_.load(); }
 	long long output_tokens() const { return output_tokens_.load(); }
 	double elapsed_seconds() const;
-	// 英訳と概要の直近の要求が失敗しているか。次の成功で偽に戻る。ドックの警告に使う
+	// 翻訳と概要の直近の要求が失敗しているか。次の成功で偽に戻る。ドックの警告に使う
 	bool translate_failing() const { return translate_failing_.load(); }
 	bool summary_failing() const { return summary_failing_.load(); }
 
@@ -93,7 +98,7 @@ private:
 	std::atomic<long long> input_tokens_{0};
 	std::atomic<long long> output_tokens_{0};
 	std::atomic<int64_t> started_ns_{0};
-	// 英訳と概要の直近の要求が失敗しているか。ドックの警告に使う
+	// 翻訳と概要の直近の要求が失敗しているか。ドックの警告に使う
 	std::atomic<bool> translate_failing_{false};
 	std::atomic<bool> summary_failing_{false};
 

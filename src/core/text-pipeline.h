@@ -20,7 +20,7 @@ struct GenerationResult {
 	std::string text;
 };
 
-// 英訳と概要の API の呼び出し。テストでは偽の実装に差し替える。呼び出しは作業のスレッドから同期で行う
+// 翻訳と概要の API の呼び出し。テストでは偽の実装に差し替える。呼び出しは作業のスレッドから同期で行う
 class TextGenerator {
 public:
 	virtual ~TextGenerator() = default;
@@ -30,12 +30,12 @@ public:
 	virtual void cancel() {}
 };
 
-// 確定した発話から英訳と概要を作る。元のツールの TextProcessingPipeline を移した。
-// 英訳は確定ごとに並行して呼び、古い順番の英訳で新しい英訳を上書きしない。
+// 確定した発話から翻訳と概要を作る。元のツールの TextProcessingPipeline を移した。
+// 翻訳は確定ごとに並行して呼び、古い順番の翻訳で新しい翻訳を上書きしない。
 // 概要は 1 本だけ走らせ、前回の成功から最短間隔以上たってから確定が届くと始める
 class TextPipeline {
 public:
-	using EnglishFn = std::function<void(const std::string &)>;
+	using TranslationFn = std::function<void(const std::string &)>;
 	using SummaryFn = std::function<void(const DisplayLines &)>;
 
 	struct Options {
@@ -43,6 +43,8 @@ public:
 		double summary_window_seconds = 300.0;
 		int summary_max_chars = 30;
 		int translate_workers = 2;
+		bool translate = true;
+		bool summarize = true;
 	};
 
 	struct Counters {
@@ -55,7 +57,7 @@ public:
 		int worker_exceptions = 0;
 	};
 
-	TextPipeline(TextGenerator &generator, Options options, EnglishFn on_english, SummaryFn on_summary,
+	TextPipeline(TextGenerator &generator, Options options, TranslationFn on_translation, SummaryFn on_summary,
 		     ClockFn clock = steady_clock_seconds());
 	~TextPipeline();
 
@@ -80,7 +82,7 @@ private:
 
 	TextGenerator &generator_;
 	Options options_;
-	EnglishFn on_english_;
+	TranslationFn on_translation_;
 	SummaryFn on_summary_;
 	ClockFn clock_;
 	SummaryState summary_state_;
@@ -93,11 +95,11 @@ private:
 	std::optional<std::vector<std::string>> summary_request_;
 	bool summary_running_ = false;
 	std::optional<double> last_summary_completed_at_;
-	int latest_english_sequence_ = -1;
+	int latest_translation_sequence_ = -1;
 	int outstanding_ = 0;
 	Counters counters_;
 
-	std::mutex english_mutex_;
+	std::mutex translation_mutex_;
 	std::vector<std::thread> workers_;
 };
 

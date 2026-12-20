@@ -488,6 +488,70 @@ bool has_problem(const std::vector<StartProblem> &problems, StartProblem p)
 	return std::find(problems.begin(), problems.end(), p) != problems.end();
 }
 
+void test_languages()
+{
+	SummaryLimits limits;
+	CHECK(limits.for_language(Language::Japanese) == 30);
+	CHECK(limits.for_language(Language::English) == 60);
+	limits.set(Language::Japanese, 42);
+	limits.set(Language::English, 30);
+	CHECK(limits.for_language(Language::Japanese) == 42);
+	CHECK(limits.for_language(Language::English) == 30);
+	CHECK(language_from_code("") == Language::Japanese);
+	CHECK(language_from_code("unknown") == Language::Japanese);
+	for (const auto speech : {Language::Japanese, Language::English}) {
+		const bool en = speech == Language::English;
+		CHECK(language_from_code(language_code(speech)) == speech);
+		const auto input = session_update({"piano"}, speech)["session"]["audio"]["input"];
+		CHECK(input["transcription"]["prompt"].get<std::string>().find(en ? "English" : "日本語") !=
+		      std::string::npos);
+		CHECK(input["transcription"]["keywords"] == nlohmann::json::array({"piano"}));
+		CHECK(input["turn_detection"]["type"] == "server_vad");
+		const auto translation = translate_request(default_translate_profile(), "original", speech);
+		CHECK(translation["input"] == "original");
+		CHECK(translation["instructions"].get<std::string>().find(en ? "日本語字幕へ" : "英語字幕へ") !=
+		      std::string::npos);
+		for (const auto output : {Language::Japanese, Language::English}) {
+			const Languages languages{speech, output};
+			CHECK(languages.translation() != speech);
+			const auto request = summary_request(default_summary_profile(), {"original"}, 30, languages);
+			CHECK(nlohmann::json::parse(request["input"].get<std::string>())["recent_transcripts"][0] ==
+			      "original");
+			const auto instructions = request["instructions"].get<std::string>();
+			CHECK(instructions.find(output == Language::Japanese ? "表示する日本語" : "in English") !=
+			      std::string::npos);
+		}
+	}
+}
+
+void test_output_selection()
+{
+	for (int mask = 0; mask < 8; ++mask) {
+		StartInputs inputs;
+		inputs.api_key_saved = inputs.audio_source_exists = true;
+		inputs.audio_source = "mic";
+		for (size_t i = 0; i < inputs.targets.size(); ++i)
+			if (mask & (1 << i))
+				inputs.targets[i] = {std::to_string(i), true, true};
+
+		CHECK(check_start(inputs).empty() == (mask != 0));
+		if (!mask)
+			continue;
+		FakeGenerator generator;
+		TextPipeline::Options options;
+		options.translate = inputs.translate_enabled();
+		options.summarize = inputs.summary_enabled();
+		TextPipeline pipeline(generator, options, [](const std::string &) {}, [](const DisplayLines &) {},
+				      [] { return 10.0; });
+		pipeline.start();
+		pipeline.submit_turn(turn(1, "original", 10.0));
+		pipeline.wait_idle();
+		pipeline.stop();
+		CHECK(generator.translate_calls.size() == ((mask & 2) ? 1u : 0u));
+		CHECK(generator.summary_inputs.size() == ((mask & 4) ? 1u : 0u));
+	}
+}
+
 void test_start_check()
 {
 	StartInputs ok;
@@ -552,6 +616,8 @@ int main()
 		{"summary_respects_minimum_interval", test_summary_respects_minimum_interval},
 		{"invalid_summary_keeps_last_and_allows_retry", test_invalid_summary_keeps_last_and_allows_retry},
 		{"stop_cancels_inflight_translation", test_stop_cancels_inflight_translation},
+		{"languages", test_languages},
+		{"output_selection", test_output_selection},
 		{"start_check", test_start_check},
 		{"retry_policy", test_retry_policy},
 		{"sequences_continue_after_reset", test_sequences_continue_after_reset},

@@ -5,11 +5,11 @@
 
 namespace rts {
 
-TextPipeline::TextPipeline(TextGenerator &generator, Options options, EnglishFn on_english, SummaryFn on_summary,
+TextPipeline::TextPipeline(TextGenerator &generator, Options options, TranslationFn on_translation, SummaryFn on_summary,
 			   ClockFn clock)
 	: generator_(generator),
 	  options_(options),
-	  on_english_(std::move(on_english)),
+	  on_translation_(std::move(on_translation)),
 	  on_summary_(std::move(on_summary)),
 	  clock_(clock),
 	  summary_state_(options.summary_window_seconds, clock)
@@ -27,9 +27,12 @@ void TextPipeline::start()
 	if (running_)
 		return;
 	running_ = true;
-	for (int i = 0; i < options_.translate_workers; ++i)
-		workers_.emplace_back(&TextPipeline::translate_loop, this);
-	workers_.emplace_back(&TextPipeline::summary_loop, this);
+	if (options_.translate) {
+		for (int i = 0; i < options_.translate_workers; ++i)
+			workers_.emplace_back(&TextPipeline::translate_loop, this);
+	}
+	if (options_.summarize)
+		workers_.emplace_back(&TextPipeline::summary_loop, this);
 }
 
 void TextPipeline::stop()
@@ -63,10 +66,11 @@ void TextPipeline::submit_turn(const CompletedTurn &turn)
 	std::lock_guard<std::mutex> lock(mutex_);
 	if (!running_)
 		return;
-	const bool included = summary_state_.add_transcript(turn.transcript, turn.completed_at);
-	translate_queue_.push_back(turn);
-	++outstanding_;
-	if (included)
+	if (options_.translate) {
+		translate_queue_.push_back(turn);
+		++outstanding_;
+	}
+	if (options_.summarize && summary_state_.add_transcript(turn.transcript, turn.completed_at))
 		maybe_start_summary_locked();
 	work_cv_.notify_all();
 }
@@ -125,10 +129,10 @@ void TextPipeline::translate_loop()
 			const std::string text = result.ok ? trim_unicode(result.text) : std::string();
 			if (!text.empty()) {
 				succeeded = true;
-				std::lock_guard<std::mutex> english_lock(english_mutex_);
-				if (turn.sequence > latest_english_sequence_) {
-					latest_english_sequence_ = turn.sequence;
-					on_english_(text);
+				std::lock_guard<std::mutex> translation_lock(translation_mutex_);
+				if (turn.sequence > latest_translation_sequence_) {
+					latest_translation_sequence_ = turn.sequence;
+					on_translation_(text);
 				} else {
 					stale = true;
 				}
