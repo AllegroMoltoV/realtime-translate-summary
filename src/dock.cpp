@@ -140,9 +140,10 @@ Dock::Dock(QWidget *parent) : QWidget(parent)
 
 	auto *form = new QFormLayout();
 	form->addRow(text("Dock.Audio"), audio_combo_);
-	form->addRow(text("Dock.Japanese"), target_combos_[0]);
-	form->addRow(text("Dock.English"), target_combos_[1]);
-	form->addRow(text("Dock.Summary"), target_combos_[2]);
+	for (size_t i = 0; i < target_combos_.size(); ++i) {
+		target_labels_[i] = new QLabel(this);
+		form->addRow(target_labels_[i], target_combos_[i]);
+	}
 
 	toggle_button_ = new QPushButton(text("Dock.Start"), this);
 	settings_button_ = new QPushButton(text("Dock.Settings"), this);
@@ -246,6 +247,9 @@ void Dock::update_status()
 	const auto status = controller.status();
 	const bool active = controller.active();
 
+	const auto labels = controller.output_labels();
+	for (size_t i = 0; i < labels.size(); ++i)
+		target_labels_[i]->setText(QString::fromStdString(labels[i]));
 	audio_combo_->setEnabled(!active);
 	for (auto *combo : target_combos_)
 		combo->setEnabled(!active);

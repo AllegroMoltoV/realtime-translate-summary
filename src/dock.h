@@ -28,6 +28,7 @@ private:
 	QLabel *status_label_ = nullptr;
 	QLabel *detail_label_ = nullptr;
 	QComboBox *audio_combo_ = nullptr;
+	std::array<QLabel *, 3> target_labels_{};
 	std::array<QComboBox *, 3> target_combos_{};
 	QPushButton *toggle_button_ = nullptr;
 	QPushButton *settings_button_ = nullptr;

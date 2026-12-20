@@ -56,12 +56,17 @@ void PluginSettings::load_global()
 		return;
 
 	GlobalSettings loaded;
+	loaded.languages.speech = language_from_code(obs_data_get_string(data, "speech_language"));
+	loaded.languages.summary = language_from_code(obs_data_get_string(data, "summary_language"));
 	loaded.keywords_text = obs_data_get_string(data, "keywords");
-	if (obs_data_has_user_value(data, "summary_max_chars")) {
-		const int value = static_cast<int>(obs_data_get_int(data, "summary_max_chars"));
+	// 旧版の概要は日本語専用のため、日本語の上限に既存のキーを使う。
+	const auto load_limit = [data](const char *key, int &limit) {
+		const auto value = obs_data_get_int(data, key);
 		if (valid_summary_max_chars(value))
-			loaded.summary_max_chars = value;
-	}
+			limit = static_cast<int>(value);
+	};
+	load_limit("summary_max_chars", loaded.summary_limits.japanese);
+	load_limit("summary_max_chars_en", loaded.summary_limits.english);
 	if (obs_data_has_user_value(data, "summary_interval_seconds")) {
 		const double value = obs_data_get_double(data, "summary_interval_seconds");
 		if (valid_summary_interval(value))
@@ -94,8 +99,11 @@ void PluginSettings::save_global_locked() const
 	if (!path)
 		return;
 	obs_data_t *data = obs_data_create();
+	obs_data_set_string(data, "speech_language", language_code(global_.languages.speech));
+	obs_data_set_string(data, "summary_language", language_code(global_.languages.summary));
 	obs_data_set_string(data, "keywords", global_.keywords_text.c_str());
-	obs_data_set_int(data, "summary_max_chars", global_.summary_max_chars);
+	obs_data_set_int(data, "summary_max_chars", global_.summary_limits.japanese);
+	obs_data_set_int(data, "summary_max_chars_en", global_.summary_limits.english);
 	obs_data_set_double(data, "summary_interval_seconds", global_.summary_interval_seconds);
 	obs_data_set_bool(data, "show_placeholders", global_.show_placeholders);
 	obs_data_set_bool(data, "auto_stop_enabled", global_.auto_stop_enabled);

@@ -19,6 +19,7 @@ public:
 	bool start();
 	// 停止して、選んでいた表示先を停止中の表示 (仮の文字列か空) に戻す
 	void stop();
+	std::array<std::string, 3> output_labels() const;
 	bool active() const { return active_; }
 
 	// 動作中に通信の失敗などで止まったら、停止して表示を空にする。ドックのタイマーから呼ぶ
@@ -58,6 +59,7 @@ private:
 	void write_targets(const std::array<std::string, 3> &targets, bool idle);
 
 	RealtimeSession session_;
+	Languages active_languages_;
 	bool active_ = false;
 	uint64_t generation_ = 0;
 	std::array<std::string, 3> active_targets_;

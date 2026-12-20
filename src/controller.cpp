@@ -60,7 +60,8 @@ bool Controller::start()
 
 	source_removed_ = false;
 	last_status_ = Status();
-	problems_ = check_start(collect_start_inputs());
+	const auto inputs = collect_start_inputs();
+	problems_ = check_start(inputs);
 	if (!problems_.empty())
 		return false;
 
@@ -72,8 +73,12 @@ bool Controller::start()
 	const SourceSelection selection = PluginSettings::instance().selection();
 	const GlobalSettings global = PluginSettings::instance().global();
 	config.audio_source = selection.audio_source;
+	config.languages = global.languages;
+	active_languages_ = config.languages;
+	config.translate = inputs.translate_enabled();
+	config.summarize = inputs.summary_enabled();
 	config.keywords = parse_keywords(global.keywords_text).keywords;
-	config.summary_max_chars = global.summary_max_chars;
+	config.summary_max_chars = global.summary_limits.for_language(global.languages.summary);
 	config.summary_interval_seconds = global.summary_interval_seconds;
 
 	active_targets_ = selection.targets;
@@ -85,6 +90,8 @@ bool Controller::start()
 	active_ = true;
 	session_.start(config, [this, generation, targets](RealtimeSession::Output output, const std::string &text) {
 		// 作業のスレッドから呼ばれる。表示の更新はメインスレッドで行い、停止の後に届いた古い世代は捨てる
+		if (targets[output].empty())
+			return;
 		run_on_main_thread([this, generation, targets, output, text] {
 			if (!active_ || generation != generation_)
 				return;
@@ -93,6 +100,17 @@ bool Controller::start()
 	});
 	obs_log(LOG_INFO, "controller started");
 	return true;
+}
+
+std::array<std::string, 3> Controller::output_labels() const
+{
+	const Languages languages = active_ ? active_languages_ : PluginSettings::instance().global().languages;
+	const auto label = [](const char *role, Language language) {
+		const char *key = language == Language::Japanese ? "Language.Japanese" : "Language.English";
+		return std::string(obs_module_text(role)) + " · " + obs_module_text(key);
+	};
+	return {label("Dock.Original", languages.speech), label("Dock.Translated", languages.translation()),
+		label("Dock.Summary", languages.summary)};
 }
 
 void Controller::stop()
@@ -155,13 +173,12 @@ void Controller::clear_target(const std::string &name)
 // idle が真なら停止中の表示 (設定により仮の文字列か空)、偽なら空を書く。字幕の本文は残さない
 void Controller::write_targets(const std::array<std::string, 3> &targets, bool idle)
 {
-	static constexpr const char *kPlaceholderKeys[3] = {"Placeholder.Japanese", "Placeholder.English",
-							    "Placeholder.Summary"};
+	const auto labels = output_labels();
 	const bool placeholders = idle && PluginSettings::instance().global().show_placeholders;
 	for (size_t i = 0; i < targets.size(); ++i) {
 		bool is_text = false;
 		if (source_exists(targets[i], &is_text) && is_text)
-			set_source_text(targets[i], placeholders ? obs_module_text(kPlaceholderKeys[i]) : "");
+			set_source_text(targets[i], placeholders ? labels[i] : "");
 	}
 }
 

@@ -27,7 +27,10 @@ struct StartInputs {
 	bool api_key_saved = false;
 	std::string audio_source;
 	bool audio_source_exists = false;
-	std::array<TargetState, 3> targets; // 日本語字幕、英語字幕、概要
+	std::array<TargetState, 3> targets; // 原文字幕、翻訳字幕、概要
+
+	bool translate_enabled() const { return !targets[1].name.empty(); }
+	bool summary_enabled() const { return !targets[2].name.empty(); }
 };
 
 std::vector<StartProblem> check_start(const StartInputs &inputs);
@@ -35,11 +38,10 @@ std::vector<StartProblem> check_start(const StartInputs &inputs);
 // テキストソースとして扱う種類の ID (版を除いたもの)
 bool is_supported_text_source_id(const std::string &unversioned_id);
 
-constexpr int kDefaultSummaryMaxChars = 30;
 constexpr double kDefaultSummaryIntervalSeconds = 10.0;
 constexpr int kMaxSummaryMaxChars = 200;
 
-bool valid_summary_max_chars(int value);
+bool valid_summary_max_chars(long long value);
 bool valid_summary_interval(double seconds);
 
 constexpr int kMinAutoStopMinutes = 1;

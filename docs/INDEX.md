@@ -1,25 +1,28 @@
-# 文書索引
+# リアルタイム字幕・翻訳・要約の文書
 
-context compaction で文脈が失われた場合は、この索引から必要な文書をたどる。
+配信の準備とビルドの手順を [README](../README.md) にまとめています。
 
-| 知りたいこと | 参照先 |
-|---|---|
-| プロジェクトの目的と使い方 | `README.md` |
-| 要件と初回セットアップの指示 | `.prompts/INIT.md` |
-| 利用者が触れる部分の仕様 (ドック、設定画面、ホットキー、エラーの表示) | `docs/design/user-interface.md` |
-| 調査レポート | `docs/reports/` |
-| 段階 5 の障害時の挙動と長時間の利用の確認 (再接続、60 分の上限、自動停止) | `docs/reports/2026-11-10-stage5-reconnect.md` |
-| 段階 5 の確認の OBS のログの抜粋 (本文なし) | `docs/logs/2026-11-10-stage5-reconnect-obs-log-excerpt.txt` |
-| 段階 4 の依頼者の確認とインストールの体験の結果、所見への対応 | `docs/reports/2026-11-10-stage4-user-review.md` |
-| 英訳と概要のモデルの比較 (gpt-6-luna、gpt-5.6-luna、gpt-5.4-nano) | `docs/reports/2026-11-10-model-comparison.md` |
-| モデルの比較の生成した全文と集計 (入力は架空の発話) | `docs/logs/2026-11-10-model-eval/` |
-| 段階 3 の OBS での確認のログの抜粋 (本文なし) | `docs/logs/2026-11-10-stage3-verify-obs-log-excerpt.txt` |
-| 段階 1 の前提の検証の結果 (読み込み、音声、文字起こし、英訳と概要、連続の接続) | `docs/reports/2026-11-10-stage1-verification.md` |
-| 段階 1 の検証の OBS のログの抜粋 (本文なし) | `docs/logs/2026-11-10-stage1-verify-obs-log-excerpt.txt` |
-| 着手前の追加調査: OpenAI API の仕様、obs-deps の libcurl、既存プラグインの配布物 | `docs/reports/2026-11-10-preflight-investigation.md` |
-| 実行ログ (生の出力。git 追跡対象外) | `.logs/` |
-| 実行ログ (残す価値があると判断したもの) | `docs/logs/` |
-| 計画と決定事項 (Beads 使用時の正本) | `bd show <親課題>` |
-| 計画 (Beads 非使用時) | `.prompts/PLANS/` |
-| 判断を要する論点 (Beads 非使用時) | `.prompts/DISCUSSIONS/` |
-| タスクの状態、依存関係、ブロッカー | `bd ready` / `bd blocked` / `bd list` |
+## 画面と用語
+
+| 目的 | 参照先 |
+| --- | --- |
+| 日英のラベルと用語の意味を調べる | [用語集](term/glossary.md) |
+| 設定、表示先、エラー時の動作を確認する | [画面仕様](design/user-interface.md) |
+
+## プラグインの改造
+
+- [全体構成と変更箇所](design/architecture.md) で、処理の分担、設定の保存先、言語を追加する際の影響範囲を確認できます。
+- [音声認識と再接続](design/audio-processing.md) で、音声から確定原文を得るまでの流れを説明します。
+- [翻訳と概要](design/text-generation.md) で、生成要求、表示順、更新間隔、文字数の制約を説明します。
+
+## 初回リリース時の調査と検証
+
+各記録には当時のモデル、言語設定、検証環境が記載されています。
+
+| 内容 | 報告 | 記録 |
+| --- | --- | --- |
+| API と依存ライブラリ | [事前調査](reports/2026-11-10-preflight-investigation.md) | — |
+| 音声入力から表示まで | [動作確認](reports/2026-11-10-stage1-verification.md) | [OBS ログ](logs/2026-11-10-stage1-verify-obs-log-excerpt.txt) |
+| 翻訳と概要のモデル | [品質比較](reports/2026-11-10-model-comparison.md) | [標準の評価](logs/2026-11-10-model-eval/)、[追加評価](logs/2026-11-10-model-eval-low/)、[OBS ログ](logs/2026-11-10-stage3-verify-obs-log-excerpt.txt) |
+| 導入と画面操作 | [利用者レビュー](reports/2026-11-10-stage4-user-review.md) | — |
+| 再接続と長時間の利用 | [障害時の動作](reports/2026-11-10-stage5-reconnect.md) | [OBS ログ](logs/2026-11-10-stage5-reconnect-obs-log-excerpt.txt) |

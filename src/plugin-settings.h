@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/languages.h"
+
 #include <obs.h>
 
 #include <array>
@@ -11,13 +13,14 @@ namespace rts {
 // シーンコレクションごとに保存する選択
 struct SourceSelection {
 	std::string audio_source;
-	std::array<std::string, 3> targets; // 日本語字幕、英語字幕、概要。空は「使わない」
+	std::array<std::string, 3> targets; // 原文字幕、翻訳字幕、概要。空は「使わない」
 };
 
 // プラグインの設定ファイル (plugin_config/realtime-translate-summary/settings.json) に保存する設定
 struct GlobalSettings {
 	std::string keywords_text; // 1 行 1 語句
-	int summary_max_chars = 30;
+	Languages languages;
+	SummaryLimits summary_limits;
 	double summary_interval_seconds = 10.0;
 	// 停止中に表示先へ仮の文字列を出す。配置や見た目を開始の前に調整できるようにするため
 	bool show_placeholders = true;

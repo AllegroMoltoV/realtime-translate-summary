@@ -50,7 +50,7 @@ bool is_supported_text_source_id(const std::string &unversioned_id)
 	return unversioned_id == "text_gdiplus" || unversioned_id == "text_ft2_source";
 }
 
-bool valid_summary_max_chars(int value)
+bool valid_summary_max_chars(long long value)
 {
 	return value >= kMinSummaryMaxChars && value <= kMaxSummaryMaxChars;
 }

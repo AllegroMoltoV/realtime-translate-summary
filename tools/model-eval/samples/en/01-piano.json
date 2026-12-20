@@ -1,0 +1,21 @@
+{
+  "scene": "01-piano",
+  "utterances": [
+    {
+      "t": 17,
+      "text": "Today my goal is to play Chopin's Nocturne No. 2 all the way through."
+    },
+    {
+      "t": 60,
+      "text": "If I have time, I might play a bit of Debussy's Clair de lune, as requested."
+    },
+    {
+      "t": 72,
+      "text": "I'm still learning to read Clair de lune, so I'm not sure I can play it."
+    },
+    {
+      "t": 392,
+      "text": "We've been going for about thirty minutes. I'll spend the rest of the time reading through Clair de lune."
+    }
+  ]
+}
