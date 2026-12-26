@@ -69,6 +69,10 @@ OpenAI API の利用料金は、利用者の OpenAI アカウントに請求さ�
 | Windows x64 | ビルド済みの ZIP | OBS 33.0.1 で作者がユーザーテストを実施 |
 | macOS、Linux | 配布しない | GitHub Actions でビルドが通ることだけを確認。API キーの保存は Windows だけに対応しているため、OBS の中では使えません |
 
+## 配布ファイルの確認
+
+展開前に、ダウンロードしたファイルのSHA-256を計算します。WindowsのPowerShellでは、`Get-FileHash -Algorithm SHA256 -LiteralPath "ファイルのパス"`の引数に実際のパスを指定します。GitHub Releasesで同じバージョン、同じファイル名の`sha256:`に続く値と照合し、一致したファイルだけを使ってください。
+
 ## インストール
 
 1. [Releases](https://github.com/AllegroMoltoV/obs-realtime-translate-summary/releases) から、最新の Windows x64 の ZIP をダウンロードしてください。
